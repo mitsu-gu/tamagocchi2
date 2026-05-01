@@ -1,0 +1,113 @@
+{
+  "age": 13.0,
+  "stage_turns": 1.0,
+  "stage_id": "kuchitamatchi",
+  "alive": true,
+  "completed": false,
+  "energy": 68.0,
+  "hp": 100.0,
+  "health": 100.0,
+  "satiety": 58.0,
+  "warmth": 100.0,
+  "egg_warm_turns": 5,
+  "muscle": 17.0,
+  "body_fat": 0.0,
+  "slime_pollution": 0.0,
+  "toilet_need": 23.0,
+  "stress": 14.0,
+  "gold": 20,
+  "inventory": {
+    "sasami": 1,
+    "jiro": 0,
+    "boiled_egg": 0,
+    "slime_food": 0,
+    "halo": 0
+  },
+  "ailments": {
+    "cold": false,
+    "food_poisoning": false,
+    "insomnia": false
+  },
+  "messages": [
+    {
+      "text": "食べ物を選んでから食べよう。",
+      "color": [
+        106,
+        120,
+        134
+      ]
+    },
+    {
+      "text": "哺乳瓶でごくごく飲んだ。",
+      "color": [
+        104,
+        190,
+        129
+      ]
+    },
+    {
+      "text": "哺乳瓶でごくごく飲んだ。",
+      "color": [
+        104,
+        190,
+        129
+      ]
+    },
+    {
+      "text": "哺乳瓶でごくごく飲んだ。",
+      "color": [
+        104,
+        190,
+        129
+      ]
+    },
+    {
+      "text": "哺乳瓶でごくごく飲んだ。",
+      "color": [
+        104,
+        190,
+        129
+      ]
+    },
+    {
+      "text": "次はもう少し、早くトイレに行こう。",
+      "color": [
+        202,
+        87,
+        87
+      ]
+    },
+    {
+      "text": "掃除でトイレがすっきりした。",
+      "color": [
+        125,
+        179,
+        244
+      ]
+    },
+    {
+      "text": "12ターン目：ころころ転がって時間が進んだ。",
+      "color": [
+        45,
+        59,
+        73
+      ]
+    },
+    {
+      "text": "「クチたまっち」に進化した！",
+      "color": [
+        104,
+        190,
+        129
+      ]
+    },
+    {
+      "text": "高タンパク質。筋肉!! 筋肉!!",
+      "color": [
+        104,
+        190,
+        129
+      ]
+    }
+  ]
+}
