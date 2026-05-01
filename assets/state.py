@@ -46,7 +46,7 @@ class TamagotchiState:
     def add_message(self, text, color=SUBTEXT):
         """ログメッセージの追加"""
         self.messages.append({"text": str(text), "color": list(color)})
-        self.messages = self.messages[-10:]
+        self.messages = self.messages[-80:]
 
     def current_stage_name(self):
         return STAGES.get(self.stage_id, STAGES[EGG_STAGE])["name"]

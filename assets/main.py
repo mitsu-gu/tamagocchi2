@@ -44,6 +44,7 @@ class TamagotchiGame:
         self.current_page = "home"
         self.anim_timer = 0.0
         self.flash_timer = 0.0
+        self.focus_area = "tabs"
         self.focus_index = 0
         self.tab_buttons: list[Button] = []
         self.action_buttons: list[Button] = []
@@ -267,23 +268,28 @@ class TamagotchiGame:
     def create_action_buttons(self):
         specs = self.get_action_specs()
         self.action_buttons = []
-        start_x = 350
-        start_y = 785
         btn_w = 130
         btn_h = 44
-        gap = 14
+        gap = 12
+        row_gap = 8
+        max_cols = 4
+        rows = (len(specs) + max_cols - 1) // max_cols if specs else 0
+        start_y = self.main_rect.bottom - 9 - rows * btn_h - max(0, rows - 1) * row_gap
         for i, spec in enumerate(specs):
-            col = i % 4
-            row = i // 4
-            rect = pygame.Rect(start_x + col * (btn_w + gap), start_y + row * (btn_h + 10), btn_w, btn_h)
+            row = i // max_cols
+            col = i % max_cols
+            row_count = min(max_cols, len(specs) - row * max_cols)
+            total_w = row_count * btn_w + max(0, row_count - 1) * gap
+            start_x = self.main_rect.centerx - total_w // 2
+            rect = pygame.Rect(start_x + col * (btn_w + gap), start_y + row * (btn_h + row_gap), btn_w, btn_h)
             self.action_buttons.append(Button(rect, spec["label"], spec["action"], spec["color"]))
 
     def create_hardware_buttons(self):
         y = 858
         self.hardware_buttons = [
-            Button(pygame.Rect(448, y, 66, 66), "←", "nav_left", HARDWARE_BUTTON),
+            Button(pygame.Rect(448, y, 66, 66), "→", "nav_right", HARDWARE_BUTTON),
             Button(pygame.Rect(567, y - 8, 66, 66), "決定", "activate", HARDWARE_BUTTON),
-            Button(pygame.Rect(686, y, 66, 66), "→", "nav_right", HARDWARE_BUTTON),
+            Button(pygame.Rect(686, y, 66, 66), "×", "cancel", HARDWARE_BUTTON),
         ]
 
     def refresh_buttons(self):
@@ -292,7 +298,36 @@ class TamagotchiGame:
         self.create_action_buttons()
         self.clamp_focus()
 
+    def get_tab_focusables(self):
+        return [("page", button.action, button.rect) for button in self.tab_buttons]
+
+    def get_action_focusables(self):
+        return [("action", button.action, button.rect) for button in self.action_buttons]
+
+    def current_page_tab_index(self):
+        for i, button in enumerate(self.tab_buttons):
+            if button.action == self.current_page:
+                return i
+        return 0
+
+    def focus_tabs(self):
+        self.focus_area = "tabs"
+        self.focus_index = self.current_page_tab_index()
+        self.clamp_focus()
+
+    def focus_actions(self):
+        if self.action_buttons:
+            self.focus_area = "actions"
+            self.focus_index = 0
+        else:
+            self.focus_tabs()
+            return
+        self.clamp_focus()
+
     def clamp_focus(self):
+        if self.focus_area == "actions" and not self.get_action_focusables():
+            self.focus_area = "tabs"
+            self.focus_index = self.current_page_tab_index()
         focusables = self.get_focusables()
         if not focusables:
             self.focus_index = 0
@@ -300,15 +335,9 @@ class TamagotchiGame:
         self.focus_index = max(0, min(self.focus_index, len(focusables) - 1))
 
     def get_focusables(self):
-        items = []
-        for button in self.tab_buttons:
-            items.append(("page", button.action, button.rect))
-        if self.current_page == "meal":
-            for key, rect in self.food_rects.items():
-                items.append(("food", key, rect))
-        for button in self.action_buttons:
-            items.append(("action", button.action, button.rect))
-        return items
+        if self.focus_area == "actions":
+            return self.get_action_focusables()
+        return self.get_tab_focusables()
 
     def current_focus_item(self):
         focusables = self.get_focusables()
@@ -330,9 +359,7 @@ class TamagotchiGame:
         kind, action, _rect = item
         if kind == "page":
             self.select_page(action)
-        elif kind == "food":
-            self.selected_food = action
-            self.refresh_buttons()
+            self.focus_actions()
         elif kind == "action":
             self.perform_action(action)
 
@@ -343,12 +370,19 @@ class TamagotchiGame:
         self.refresh_buttons()
 
     def handle_hardware_action(self, action):
-        if action == "nav_left":
-            self.move_focus(-1)
-        elif action == "nav_right":
+        if action == "nav_right":
             self.move_focus(1)
         elif action == "activate":
             self.activate_focused()
+        elif action == "cancel":
+            if self.focus_area == "actions":
+                if self.current_page == "meal" and self.selected_food:
+                    self.selected_food = None
+                    self.refresh_buttons()
+                self.focus_tabs()
+            elif self.current_page != "home":
+                self.select_page("home")
+                self.focus_tabs()
 
     def run_smoke_test(self):
         """簡易的な自動テスト"""
@@ -502,6 +536,7 @@ class TamagotchiGame:
         for b in self.tab_buttons:
             if b.rect.collidepoint(pos):
                 self.select_page(b.action)
+                self.focus_actions()
                 return
         if self.current_page == "meal":
             for key, rect in self.food_rects.items():
@@ -511,6 +546,7 @@ class TamagotchiGame:
                     return
         for b in self.action_buttons:
             if b.rect.collidepoint(pos):
+                self.focus_area = "actions"
                 self.perform_action(b.action)
                 return
 
@@ -579,11 +615,11 @@ class TamagotchiGame:
                         self.handle_mouse_down(logical_pos)
                 if event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_LEFT:
-                        self.handle_hardware_action("nav_left")
-                    elif event.key == pygame.K_RIGHT:
                         self.handle_hardware_action("nav_right")
                     elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
                         self.handle_hardware_action("activate")
+                    elif event.key in (pygame.K_RIGHT, pygame.K_ESCAPE, pygame.K_BACKSPACE):
+                        self.handle_hardware_action("cancel")
 
             self.update(dt)
             self.state.update_condition_flags()

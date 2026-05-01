@@ -360,22 +360,47 @@ class UIRenderer:
         if state.ailments.get("food_poisoning"):
             pygame.draw.circle(self.screen, (*SLIME_COLOR, 90), (rect.centerx - rect.width // 3, rect.bottom - 24), 22)
 
-    def draw_message_box(self, messages, rect):
+    def draw_message_box(self, messages, rect, scroll_offset=0):
         pygame.draw.rect(self.screen, SHADOW, rect.move(4, 4))
         pygame.draw.rect(self.screen, (255, 247, 236), rect)
         pygame.draw.rect(self.screen, (49, 29, 25), rect, width=3)
-        y = rect.y + 9
         compact = rect.height < 90
         font = self.assets.get_font("tiny" if compact else "small")
         line_height = 18 if compact else 21
-        max_messages = 4 if compact else 5
-        for msg in messages[-max_messages:]:
-            for line in self.wrap_text(msg["text"], font, rect.width - 30):
-                if y + line_height > rect.bottom - 8:
-                    return
-                surf = font.render(line, True, msg["color"])
-                self.screen.blit(surf, (rect.x + 15, y))
-                y += line_height
+
+        has_scrollbar = bool(messages)
+        text_right_pad = 28 if has_scrollbar else 18
+        text_width = rect.width - text_right_pad - 15
+        lines = []
+        for msg in messages:
+            for line in self.wrap_text(msg["text"], font, text_width):
+                lines.append((line, msg["color"]))
+
+        visible_lines = max(1, (rect.height - 16) // line_height)
+        max_scroll = max(0, len(lines) - visible_lines)
+        scroll_offset = max(0, min(scroll_offset, max_scroll))
+        end = len(lines) - scroll_offset
+        start = max(0, end - visible_lines)
+
+        y = rect.y + 9
+        for line, color in lines[start:end]:
+            if y + line_height > rect.bottom - 8:
+                break
+            surf = font.render(line, True, color)
+            self.screen.blit(surf, (rect.x + 15, y))
+            y += line_height
+
+        if max_scroll > 0:
+            track = pygame.Rect(rect.right - 13, rect.y + 8, 6, rect.height - 16)
+            pygame.draw.rect(self.screen, (226, 204, 194), track, border_radius=3)
+            thumb_h = max(12, int(track.height * visible_lines / max(visible_lines, len(lines))))
+            travel = max(1, track.height - thumb_h)
+            top_offset = max_scroll - scroll_offset
+            thumb_y = track.y + int(travel * (top_offset / max_scroll))
+            thumb = pygame.Rect(track.x, thumb_y, track.width, thumb_h)
+            pygame.draw.rect(self.screen, DEVICE_TRIM, thumb, border_radius=3)
+
+        return max_scroll
 
     def draw_button(self, button, hover_pos, focused=False):
         is_hover = button.rect.collidepoint(hover_pos)
@@ -492,12 +517,14 @@ class UIRenderer:
 
     def draw_shop(self, state: TamagotchiState, rect: pygame.Rect):
         font = self.assets.get_font("tiny" if rect.width < 500 else "small")
+        rects = {}
         x = rect.x
         items = list(SHOP_PRICES.items())
         gap = 6
         card_w = min(126, (rect.width - gap * (len(items) - 1)) // max(1, len(items)))
         for i, (key, price) in enumerate(items):
             card = pygame.Rect(x + i * (card_w + gap), rect.y, card_w, rect.height)
+            rects[key] = card
             pygame.draw.rect(self.screen, ITEM_CARD, card, border_radius=14)
             pygame.draw.rect(self.screen, ITEM_BORDER, card, width=2, border_radius=14)
             img_key = "halo" if key == "halo" else FOOD_VISUALS[key]
@@ -511,6 +538,7 @@ class UIRenderer:
             price_s = font.render(price_label, True, GOLD_COLOR)
             self.screen.blit(name_s, name_s.get_rect(center=(card.centerx, card.y + 58)))
             self.screen.blit(price_s, price_s.get_rect(center=(card.centerx, card.y + 76)))
+        return rects
 
     def draw_battle_scene(self, state: TamagotchiState, rect: pygame.Rect, anim_timer: float, fx_timer: float = 0.0):
         field = pygame.Rect(rect.x + 18, rect.y + 12, rect.width - 36, rect.height - 24)
