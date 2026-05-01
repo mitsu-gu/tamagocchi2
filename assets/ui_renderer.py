@@ -18,10 +18,7 @@ class UIRenderer:
         self.assets = assets
 
     def draw_background(self):
-        for y in range(HEIGHT):
-            ratio = y / max(1, HEIGHT - 1)
-            color = blend_color(BG_TOP, BG_BOTTOM, ratio)
-            pygame.draw.line(self.screen, color, (0, y), (WIDTH, y))
+        self.screen.fill(DEVICE_BODY)
 
     def egg_points(self, rect: pygame.Rect, offset=(0, 0)) -> list[tuple[int, int]]:
         cx = rect.centerx + offset[0]
@@ -129,11 +126,11 @@ class UIRenderer:
         self.draw_phase_icon(state.get_time_phase(), phase_box)
         self.draw_clock_icon(state.age, clock_box)
         font = self.assets.get_font("small")
-        text = font.render(title, True, (63, 34, 29))
+        text = font.render(state.current_stage_name(), True, (63, 34, 29))
         self.screen.blit(text, text.get_rect(center=title_box.center))
 
     def draw_bottom_menu_strip(self, rect: pygame.Rect):
-        strip = pygame.Rect(rect.x + 18, rect.bottom - 56, rect.width - 36, 44)
+        strip = pygame.Rect(rect.x + 18, rect.bottom - 70, rect.width - 36, 62)
         pygame.draw.rect(self.screen, (255, 243, 250), strip)
         pygame.draw.rect(self.screen, (49, 29, 25), strip, width=3)
 
@@ -173,36 +170,45 @@ class UIRenderer:
         color = (57, 33, 28)
         accent = (93, 205, 62) if active else (255, 149, 45)
         cx, cy = rect.center
+        scale = max(1.0, min(rect.width, rect.height) / 30)
+        lw = max(2, int(2 * scale))
         if action == "home":
-            pygame.draw.polygon(self.screen, color, [(cx - 10, cy + 3), (cx, cy - 9), (cx + 10, cy + 3)], 2)
-            pygame.draw.rect(self.screen, color, (cx - 8, cy + 2, 16, 10), 2)
+            pygame.draw.polygon(self.screen, color, [(cx - 13, cy + 1), (cx, cy - 13), (cx + 13, cy + 1)], lw)
+            pygame.draw.rect(self.screen, color, (cx - 10, cy, 20, 15), lw)
+            pygame.draw.rect(self.screen, accent, (cx - 3, cy + 7, 6, 8))
         elif action == "meal":
-            pygame.draw.line(self.screen, color, (cx - 9, cy - 10), (cx - 9, cy + 10), 2)
-            pygame.draw.line(self.screen, color, (cx - 13, cy - 10), (cx - 13, cy - 2), 2)
-            pygame.draw.line(self.screen, color, (cx - 9, cy - 10), (cx - 9, cy - 2), 2)
-            pygame.draw.line(self.screen, color, (cx - 5, cy - 10), (cx - 5, cy - 2), 2)
-            pygame.draw.arc(self.screen, color, (cx + 1, cy - 10, 10, 22), math.radians(270), math.radians(90), 2)
+            pygame.draw.circle(self.screen, accent, (cx - 4, cy + 3), 10)
+            pygame.draw.circle(self.screen, color, (cx - 4, cy + 3), 10, lw)
+            pygame.draw.line(self.screen, color, (cx - 18, cy - 13), (cx - 18, cy + 16), lw)
+            for dx in (-23, -18, -13):
+                pygame.draw.line(self.screen, color, (dx + cx, cy - 13), (dx + cx, cy - 4), lw)
+            pygame.draw.line(self.screen, color, (cx + 14, cy - 14), (cx + 14, cy + 16), lw)
+            pygame.draw.arc(self.screen, color, (cx + 8, cy - 14, 12, 22), math.radians(270), math.radians(90), lw)
         elif action == "toilet":
-            pygame.draw.rect(self.screen, color, (cx - 8, cy - 8, 12, 10), 2)
-            pygame.draw.line(self.screen, color, (cx + 4, cy - 2), (cx + 8, cy + 6), 2)
-            pygame.draw.arc(self.screen, color, (cx - 4, cy + 2, 16, 10), 0, math.pi, 2)
+            pygame.draw.rect(self.screen, color, (cx - 13, cy - 13, 22, 18), lw)
+            pygame.draw.rect(self.screen, accent, (cx - 8, cy - 8, 12, 8))
+            pygame.draw.arc(self.screen, color, (cx - 7, cy, 24, 18), 0, math.pi, lw)
+            pygame.draw.line(self.screen, color, (cx + 9, cy - 4), (cx + 18, cy + 10), lw)
         elif action == "sleep":
-            pygame.draw.arc(self.screen, color, (cx - 10, cy - 8, 18, 18), math.radians(60), math.radians(300), 2)
-            pygame.draw.circle(self.screen, (255, 251, 244), (cx - 1, cy - 1), 6)
-            pygame.draw.circle(self.screen, accent, (cx + 8, cy - 8), 2)
-            pygame.draw.circle(self.screen, accent, (cx + 12, cy - 3), 2)
+            pygame.draw.arc(self.screen, color, (cx - 17, cy - 16, 28, 28), math.radians(70), math.radians(300), lw + 1)
+            pygame.draw.circle(self.screen, (255, 251, 244), (cx - 3, cy - 3), 10)
+            for i, size in enumerate((5, 4, 3)):
+                pygame.draw.circle(self.screen, accent, (cx + 10 + i * 8, cy - 13 + i * 5), size)
         elif action == "doctor":
-            pygame.draw.rect(self.screen, color, (cx - 10, cy - 10, 20, 20), 2)
-            pygame.draw.line(self.screen, color, (cx, cy - 6), (cx, cy + 6), 3)
-            pygame.draw.line(self.screen, color, (cx - 6, cy), (cx + 6, cy), 3)
+            pygame.draw.rect(self.screen, color, (cx - 15, cy - 13, 30, 25), lw)
+            pygame.draw.rect(self.screen, accent, (cx - 6, cy - 18, 12, 8))
+            pygame.draw.line(self.screen, color, (cx, cy - 8), (cx, cy + 8), lw + 1)
+            pygame.draw.line(self.screen, color, (cx - 9, cy), (cx + 9, cy), lw + 1)
         elif action == "battle":
-            pygame.draw.arc(self.screen, color, (cx - 10, cy - 2, 20, 14), math.radians(200), math.radians(340), 2)
-            pygame.draw.line(self.screen, color, (cx + 2, cy - 8), (cx + 10, cy + 8), 2)
-            pygame.draw.line(self.screen, color, (cx - 4, cy - 8), (cx + 2, cy + 8), 2)
+            pygame.draw.line(self.screen, color, (cx - 16, cy + 13), (cx + 16, cy - 13), lw + 1)
+            pygame.draw.line(self.screen, color, (cx - 16, cy - 13), (cx + 16, cy + 13), lw + 1)
+            pygame.draw.polygon(self.screen, accent, [(cx + 16, cy - 13), (cx + 7, cy - 12), (cx + 15, cy - 5)])
+            pygame.draw.polygon(self.screen, accent, [(cx - 16, cy - 13), (cx - 7, cy - 12), (cx - 15, cy - 5)])
         elif action == "shop":
-            pygame.draw.rect(self.screen, color, (cx - 10, cy - 5, 20, 14), 2)
-            pygame.draw.arc(self.screen, color, (cx - 8, cy - 12, 16, 14), math.pi, math.tau, 2)
-        pygame.draw.rect(self.screen, accent, (rect.x + 3, rect.bottom - 5, rect.width - 6, 2))
+            pygame.draw.rect(self.screen, color, (cx - 16, cy - 5, 32, 20), lw)
+            pygame.draw.arc(self.screen, color, (cx - 11, cy - 19, 22, 22), math.pi, math.tau, lw)
+            pygame.draw.circle(self.screen, accent, (cx + 8, cy + 5), 5)
+        pygame.draw.rect(self.screen, accent, (rect.x + 4, rect.bottom - 5, rect.width - 8, 3))
 
     def draw_sidebar(self, state: TamagotchiState, rect: pygame.Rect):
         # ステータス欄を廃止したため、互換用の no-op にしておく。
@@ -232,10 +238,14 @@ class UIRenderer:
         if fill_w > 0:
             pygame.draw.rect(self.screen, color, (x, bar_y, fill_w, bar_h), border_radius=bar_h // 2)
 
-    def draw_main_panel(self, rect: pygame.Rect, title: str):
+    def draw_main_panel(self, rect: pygame.Rect, title: str, background_key: str | None = None):
         pygame.draw.rect(self.screen, SHADOW, rect.move(5, 5))
         pygame.draw.rect(self.screen, (255, 246, 230), rect)
-        self.draw_forest_backdrop(rect.inflate(-8, -54))
+        content_rect = pygame.Rect(rect.x + 4, rect.y + 44, rect.width - 8, rect.height - 48)
+        if background_key:
+            self.draw_panel_background_image(background_key, content_rect)
+        else:
+            self.draw_forest_backdrop(content_rect)
         pygame.draw.rect(self.screen, (49, 29, 25), rect, width=3)
         font = self.assets.get_font("small" if rect.width < 500 else "body")
         heading = font.render(title, True, TEXT)
@@ -243,6 +253,19 @@ class UIRenderer:
         pygame.draw.rect(self.screen, (255, 250, 242), label_rect)
         pygame.draw.rect(self.screen, (49, 29, 25), label_rect, width=2)
         self.screen.blit(heading, heading.get_rect(center=label_rect.center))
+        return content_rect
+
+    def draw_panel_background_image(self, image_key: str, rect: pygame.Rect):
+        img = self.assets.get_image(image_key)
+        if not img:
+            self.draw_forest_backdrop(rect)
+            return
+        scaled = self.scale_to_cover(img, (rect.width, rect.height))
+        crop = scaled.get_rect(center=rect.center)
+        self.screen.set_clip(rect)
+        self.screen.blit(scaled, crop)
+        self.screen.set_clip(None)
+        pygame.draw.rect(self.screen, (49, 29, 25), rect, width=2)
 
     def draw_forest_backdrop(self, rect: pygame.Rect):
         if rect.width <= 0 or rect.height <= 0:
@@ -278,22 +301,33 @@ class UIRenderer:
         ratio = min(sprite_w / img.get_width(), sprite_h / img.get_height())
         return max(1, int(img.get_width() * ratio)), max(1, int(img.get_height() * ratio))
 
-    def draw_pet(self, state: TamagotchiState, rect: pygame.Rect, anim_timer: float, position: pygame.Vector2 | None = None):
+    def draw_pet(
+        self,
+        state: TamagotchiState,
+        rect: pygame.Rect,
+        anim_timer: float,
+        position: pygame.Vector2 | None = None,
+        facing: int = 1,
+    ):
         stage_info = STAGES.get(state.stage_id, STAGES[EGG_STAGE])
         img = self.assets.get_image(stage_info["image"])
 
-        if state.toilet_need >= 75 and state.stage_id not in {EGG_STAGE, BOILED_EGG_STAGE}:
-            dust = self.assets.get_scaled_image("dust", (62, 62))
-            if dust:
-                self.screen.blit(dust, (rect.x + 22, rect.bottom - 64))
-
         if img:
             size = self.estimate_pet_sprite_size(img, state, rect)
-            surf = self.scale_to_fit(img, size)
-            bob = math.sin(anim_timer * 4.6) * 6 if state.alive else 0
+            surf = self.scale_to_fit(img, size, smooth=False)
+            bob = math.sin(anim_timer * 4.6) * 3 if state.alive else 0
             wobble = 0
             if state.stage_id == EGG_STAGE and state.warmth >= 50:
-                wobble = math.sin(anim_timer * 14) * (3 + state.egg_warm_turns)
+                wobble = math.sin(anim_timer * 12) * (5 + state.egg_warm_turns * 1.4)
+                bob = abs(math.sin(anim_timer * 8)) * 2
+            elif state.stage_id == BOILED_EGG_STAGE:
+                bob = math.sin(anim_timer * 3.4) * 1.5
+            elif state.stage_id in {MARU_STAGE, KUCHI_STAGE}:
+                bob = abs(math.sin(anim_timer * 7.8)) * (4 if state.stage_id == KUCHI_STAGE else 3)
+                if facing < 0:
+                    surf = pygame.transform.flip(surf, True, False)
+            elif facing < 0:
+                surf = pygame.transform.flip(surf, True, False)
             if position is None:
                 base_x = rect.centerx - surf.get_width() // 2
                 base_y = rect.centery - surf.get_height() // 2
@@ -313,15 +347,9 @@ class UIRenderer:
     def draw_pet_overlays(self, state: TamagotchiState, rect: pygame.Rect, anim_timer: float):
         if state.stage_id in {EGG_STAGE, BOILED_EGG_STAGE}:
             return
-        if any(state.ailments.values()):
-            zun = self.assets.get_scaled_image("zun", (min(140, rect.width), min(78, rect.height)))
-            if zun:
-                #zun.set_alpha(130)
-                self.screen.blit(zun, zun.get_rect(center=(rect.centerx, rect.y + 26)))
         if state.ailments.get("cold"):
-            mask = self.assets.get_scaled_image("mask", (82, 50))
-            if mask:
-                self.screen.blit(mask, mask.get_rect(center=(rect.centerx, rect.centery + 26)))
+            pygame.draw.line(self.screen, SICK_COLOR, (rect.left + 6, rect.top + 10), (rect.left + 28, rect.top + 10), 3)
+            pygame.draw.line(self.screen, SICK_COLOR, (rect.left + 12, rect.top + 2), (rect.left + 22, rect.top + 18), 3)
         if state.ailments.get("insomnia"):
             x = rect.centerx + rect.width // 3
             y = rect.centery - rect.height // 2
@@ -358,8 +386,15 @@ class UIRenderer:
         if focused:
             pygame.draw.rect(self.screen, DEVICE_TRIM, button.rect.inflate(5, 5), width=3)
 
-        if abs(button.rect.width - button.rect.height) <= 6 and button.rect.width <= 46:
-            self.draw_menu_icon(button.action, button.rect.inflate(-6, -6), active=focused or is_hover)
+        if button.action in PAGE_INFO and button.rect.height >= 50:
+            icon_rect = pygame.Rect(button.rect.x + 8, button.rect.y + 5, button.rect.width - 16, 30)
+            self.draw_menu_icon(button.action, icon_rect, active=focused or is_hover)
+            label = self.assets.get_font("tiny").render(button.label, True, TEXT)
+            self.screen.blit(label, label.get_rect(center=(button.rect.centerx, button.rect.bottom - 12)))
+            return
+
+        if abs(button.rect.width - button.rect.height) <= 8 and button.rect.width <= 58:
+            self.draw_menu_icon(button.action, button.rect.inflate(-8, -8), active=focused or is_hover)
             return
 
         font = self.assets.get_font("tiny" if button.rect.height < 32 else "small")
@@ -399,33 +434,60 @@ class UIRenderer:
             self.draw_center_note("ここではまだ食べられない。", pygame.Rect(start_x, start_y, 290, 90))
             return rects
 
-        card_w = 70
-        card_h = 88
-        gap = 6
+        heading_font = self.assets.get_font("small")
+        tiny = self.assets.get_font("tiny")
+        title = heading_font.render("ごはんを選ぶ", True, TEXT)
+        title_rect = pygame.Rect(start_x, start_y - 52, 330, 34)
+        pygame.draw.rect(self.screen, (255, 250, 242), title_rect)
+        pygame.draw.rect(self.screen, (49, 29, 25), title_rect, width=2)
+        self.screen.blit(title, title.get_rect(center=title_rect.center))
+
+        tray = pygame.Rect(start_x - 10, start_y - 10, 368, 122)
+        pygame.draw.rect(self.screen, (255, 242, 210), tray, border_radius=8)
+        pygame.draw.rect(self.screen, (49, 29, 25), tray, width=2, border_radius=8)
+
+        card_w = 82
+        card_h = 98
+        gap = 7
         for i, key in enumerate(food_keys):
             rect = pygame.Rect(start_x + i * (card_w + gap), start_y, card_w, card_h)
             rects[key] = rect
 
             selected = key == selected_key
-            pygame.draw.rect(self.screen, ITEM_CARD, rect, border_radius=15)
+            pygame.draw.rect(self.screen, ITEM_CARD, rect, border_radius=8)
             border_color = DROP_ZONE if selected else ITEM_BORDER
             border_width = 4 if selected else 2
-            pygame.draw.rect(self.screen, border_color, rect, width=border_width, border_radius=15)
+            pygame.draw.rect(self.screen, border_color, rect, width=border_width, border_radius=8)
 
             img_key = FOOD_VISUALS.get(key)
             if img_key:
                 img = self.assets.get_image(img_key)
                 if img:
-                    surf = self.scale_to_fit(img, (48, 36))
-                    self.screen.blit(surf, surf.get_rect(center=(rect.centerx, rect.y + 29)))
+                    surf = self.scale_to_fit(img, (52, 42), smooth=False)
+                    self.screen.blit(surf, surf.get_rect(center=(rect.centerx, rect.y + 30)))
 
             food = FOOD_LIBRARY[key]
             count_label = "∞" if not food.get("counted") else str(state.inventory.get(key, 0))
-            tiny = self.assets.get_font("tiny")
-            name = tiny.render(food["name"], True, TEXT)
+            display_name = food["name"]
+            while tiny.size(display_name)[0] > rect.width - 8 and len(display_name) > 2:
+                display_name = display_name[:-2] + "…"
+            name = tiny.render(display_name, True, TEXT)
             count = tiny.render(f"所持 {count_label}", True, SUBTEXT)
-            self.screen.blit(name, name.get_rect(center=(rect.centerx, rect.y + 61)))
-            self.screen.blit(count, count.get_rect(center=(rect.centerx, rect.y + 78)))
+            self.screen.blit(name, name.get_rect(center=(rect.centerx, rect.y + 64)))
+            self.screen.blit(count, count.get_rect(center=(rect.centerx, rect.y + 82)))
+
+        if selected_key in food_keys:
+            hint = tiny.render("口元へ", True, (63, 34, 29))
+            hint_rect = pygame.Rect(start_x + 374, start_y + 46, 74, 30)
+            pygame.draw.rect(self.screen, (255, 252, 234), hint_rect)
+            pygame.draw.rect(self.screen, DROP_ZONE, hint_rect, width=2)
+            self.screen.blit(hint, hint.get_rect(center=hint_rect.center))
+            pygame.draw.line(self.screen, DROP_ZONE, (hint_rect.right + 6, hint_rect.centery), (hint_rect.right + 48, hint_rect.centery - 24), 4)
+            pygame.draw.polygon(
+                self.screen,
+                DROP_ZONE,
+                [(hint_rect.right + 48, hint_rect.centery - 24), (hint_rect.right + 34, hint_rect.centery - 26), (hint_rect.right + 42, hint_rect.centery - 12)],
+            )
         return rects
 
     def draw_shop(self, state: TamagotchiState, rect: pygame.Rect):
@@ -450,21 +512,43 @@ class UIRenderer:
             self.screen.blit(name_s, name_s.get_rect(center=(card.centerx, card.y + 58)))
             self.screen.blit(price_s, price_s.get_rect(center=(card.centerx, card.y + 76)))
 
-    def draw_battle_scene(self, state: TamagotchiState, rect: pygame.Rect, anim_timer: float):
-        field = pygame.Rect(rect.x, rect.y, rect.width, rect.height)
-        for y in range(field.top, field.bottom):
-            ratio = (y - field.top) / max(1, field.height)
-            color = blend_color(BATTLE_FIELD_TOP, BATTLE_FIELD_BOTTOM, ratio)
-            pygame.draw.line(self.screen, color, (field.x, y), (field.right, y))
-        pygame.draw.rect(self.screen, RPG_WINDOW_MID, field, width=3, border_radius=18)
+    def draw_battle_scene(self, state: TamagotchiState, rect: pygame.Rect, anim_timer: float, fx_timer: float = 0.0):
+        field = pygame.Rect(rect.x + 18, rect.y + 12, rect.width - 36, rect.height - 24)
+        intensity = min(1.0, fx_timer / 0.55) if fx_timer > 0 else 0.0
+        if intensity:
+            field.x += int(math.sin(anim_timer * 70) * 7 * intensity)
+            field.y += int(math.cos(anim_timer * 55) * 4 * intensity)
+        overlay = pygame.Surface(field.size, pygame.SRCALPHA)
+        overlay.fill((6, 12, 38, 58))
+        self.screen.blit(overlay, field.topleft)
+        pygame.draw.rect(self.screen, RPG_WINDOW_OUTER, field, width=2, border_radius=18)
+        pygame.draw.rect(self.screen, RPG_WINDOW_MID, field.inflate(-5, -5), width=2, border_radius=14)
 
         slime = self.assets.get_image("slime_enemy")
         if slime:
-            surf = self.scale_to_fit(slime, (70, 70))
+            surf = self.scale_to_fit(slime, (118, 118), smooth=False)
             bob = math.sin(anim_timer * 5) * 5
-            self.screen.blit(surf, surf.get_rect(center=(field.centerx + field.width * 0.28, field.centery + bob - 4)))
-        pet_label = self.assets.get_font("small").render("VS", True, (246, 248, 255))
+            hit_shake = math.sin(anim_timer * 95) * 12 * intensity
+            self.screen.blit(surf, surf.get_rect(center=(field.centerx + field.width * 0.27 + hit_shake, field.centery + bob - 2)))
+        pet_label = self.assets.get_font("body").render("VS", True, (246, 248, 255))
         self.screen.blit(pet_label, pet_label.get_rect(center=(field.centerx, field.centery)))
+
+        if intensity:
+            center = (field.centerx + int(math.sin(anim_timer * 40) * 12), field.centery)
+            radius = int(38 + (1.0 - intensity) * 58)
+            pygame.draw.circle(self.screen, (255, 248, 120), center, radius, max(2, int(6 * intensity)))
+            slash_color = (255, 255, 235)
+            accent = (255, 110, 70)
+            for i in range(4):
+                phase = anim_timer * 45 + i * 1.7
+                x = field.left + 66 + i * 86 + int(math.sin(phase) * 24)
+                y = field.top + 35 + int(math.cos(phase) * 28)
+                pygame.draw.line(self.screen, accent, (x - 34, y + 30), (x + 44, y - 34), 7)
+                pygame.draw.line(self.screen, slash_color, (x - 28, y + 24), (x + 36, y - 28), 3)
+            for i in range(8):
+                spark_x = field.left + 30 + ((i * 61 + int(anim_timer * 260)) % max(1, field.width - 60))
+                spark_y = field.top + 28 + ((i * 29 + int(anim_timer * 180)) % max(1, field.height - 62))
+                pygame.draw.circle(self.screen, (255, 244, 105), (spark_x, spark_y), 3 + (i % 3))
 
         # stateに保存された値を表示するだけ（これなら数字が固定される）
         info = self.assets.get_font("tiny").render(
@@ -472,6 +556,24 @@ class UIRenderer:
         )
         
         self.screen.blit(info, info.get_rect(center=(field.centerx, field.bottom - 28)))
+
+    def draw_food_delivery(self, feed_fx: dict, anim_timer: float):
+        food_key = feed_fx.get("food")
+        img_key = FOOD_VISUALS.get(food_key)
+        img = self.assets.get_image(img_key) if img_key else None
+        if not img:
+            return
+        duration = max(0.01, feed_fx.get("duration", 0.75))
+        t = max(0.0, min(1.0, feed_fx.get("timer", 0.0) / duration))
+        eased = 1 - (1 - t) * (1 - t)
+        source = feed_fx["source"]
+        target = feed_fx["target"]
+        x = source.x + (target.x - source.x) * eased
+        y = source.y + (target.y - source.y) * eased - math.sin(t * math.pi) * 38
+        size = 54 + int(math.sin(t * math.pi) * 18)
+        surf = self.scale_to_fit(img, (size, size), smooth=False)
+        pygame.draw.circle(self.screen, (255, 238, 120), (int(x), int(y)), size // 2 + 6, 3)
+        self.screen.blit(surf, surf.get_rect(center=(int(x), int(y))))
 
     def draw_care_prop(self, image_key: str, rect: pygame.Rect):
         img = self.assets.get_image(image_key)
@@ -490,14 +592,25 @@ class UIRenderer:
         overlay.fill((255, 255, 255, alpha))
         self.screen.blit(overlay, (0, 0))
 
-    def scale_to_fit(self, img: pygame.Surface, max_size: tuple[int, int]) -> pygame.Surface:
+    def scale_to_fit(self, img: pygame.Surface, max_size: tuple[int, int], smooth: bool = True) -> pygame.Surface:
         max_w, max_h = max_size
         w, h = img.get_size()
         if w == 0 or h == 0:
             return img
         ratio = min(max_w / w, max_h / h)
         size = (max(1, int(w * ratio)), max(1, int(h * ratio)))
-        return pygame.transform.smoothscale(img, size)
+        if smooth:
+            return pygame.transform.smoothscale(img, size)
+        return pygame.transform.scale(img, size)
+
+    def scale_to_cover(self, img: pygame.Surface, size: tuple[int, int]) -> pygame.Surface:
+        target_w, target_h = size
+        w, h = img.get_size()
+        if w == 0 or h == 0:
+            return img
+        ratio = max(target_w / w, target_h / h)
+        scaled = pygame.transform.smoothscale(img, (max(1, int(w * ratio)), max(1, int(h * ratio))))
+        return scaled
 
     def wrap_text(self, text: str, font: pygame.font.Font, width: int) -> list[str]:
         lines = []

@@ -1,20 +1,20 @@
 {
-  "age": 13.0,
-  "stage_turns": 1.0,
+  "age": 15.0,
+  "stage_turns": 3.0,
   "stage_id": "kuchitamatchi",
   "alive": true,
   "completed": false,
-  "energy": 68.0,
+  "energy": 52.0,
   "hp": 100.0,
   "health": 100.0,
-  "satiety": 58.0,
+  "satiety": 32.0,
   "warmth": 100.0,
   "egg_warm_turns": 5,
   "muscle": 17.0,
   "body_fat": 0.0,
   "slime_pollution": 0.0,
   "toilet_need": 23.0,
-  "stress": 14.0,
+  "stress": 0.0,
   "gold": 20,
   "inventory": {
     "sasami": 1,
@@ -29,22 +29,6 @@
     "insomnia": false
   },
   "messages": [
-    {
-      "text": "食べ物を選んでから食べよう。",
-      "color": [
-        106,
-        120,
-        134
-      ]
-    },
-    {
-      "text": "哺乳瓶でごくごく飲んだ。",
-      "color": [
-        104,
-        190,
-        129
-      ]
-    },
     {
       "text": "哺乳瓶でごくごく飲んだ。",
       "color": [
@@ -107,6 +91,22 @@
         104,
         190,
         129
+      ]
+    },
+    {
+      "text": "14ターン目：ころころ転がって時間が進んだ。",
+      "color": [
+        45,
+        59,
+        73
+      ]
+    },
+    {
+      "text": "15ターン目：ころころ転がって時間が進んだ。",
+      "color": [
+        45,
+        59,
+        73
       ]
     }
   ]

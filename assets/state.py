@@ -66,6 +66,8 @@ class TamagotchiState:
         phase_idx = (int(self.age) // 4) % 4
         phases = ["morning", "afternoon", "evening", "night"]
         return phases[phase_idx]
+    #朝昼夜の表示GUIはまだないけど、将来的に時間帯によるイベントや見た目の変化を入れるときに使う予定
+    
 
     def advance_turn_counter(self):
         self.age += 1

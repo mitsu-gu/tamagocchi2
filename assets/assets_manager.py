@@ -1,4 +1,6 @@
 import pygame
+import pathlib
+import sys
 from constants import ASSET_FILES, ROOT_DIR
 from utils import load_font
 
@@ -22,7 +24,9 @@ class AssetManager:
         self.fonts['tiny'] = load_font(15)
 
     def load_image(self, filename):
+        bundled_root = pathlib.Path(getattr(sys, "_MEIPASS", ROOT_DIR))
         candidates = [
+            bundled_root / "assets" / filename,
             ROOT_DIR / "assets" / filename,
             ROOT_DIR / filename,
         ]
@@ -31,8 +35,10 @@ class AssetManager:
             return None
         try:
             image = pygame.image.load(str(path))
-            # 全ての画像を一旦 alpha 変換して試す（デバッグ用）
-            return image.convert_alpha() 
+            try:
+                return image.convert_alpha()
+            except pygame.error:
+                return image.convert()
         except pygame.error:
             return None
 

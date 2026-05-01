@@ -3,8 +3,8 @@ import pathlib
 ROOT_DIR = pathlib.Path(__file__).resolve().parent
 SAVE_FILE = ROOT_DIR / "tamagotchi_save.json"
 
-WIDTH = 1000
-HEIGHT = 820
+WIDTH = 1200
+HEIGHT = 960
 FPS = 60
 AUTO_SAVE_INTERVAL = 8.0
 MAX_STAT = 100.0
@@ -88,6 +88,12 @@ STAGES = {
 }
 
 ASSET_FILES = {
+    "inbackground": "inbackground.jpg",
+    "meal_background": "restaurantroom.jpg",
+    "sleep_background": "bedroom.jpg",
+    "doctor_background": "hospitalroom.jpeg",
+    "toilet_background": "トイレ背景.jpg",
+    "battle_background": "戦闘背景.jpg",
     "egg": "egg.png",
     "boiled_egg": "yude_egg.png",
     "marutchi": "marutti.png",
@@ -103,12 +109,8 @@ ASSET_FILES = {
     "jiro": "zirou.jpeg",
     "halo": "tennsinoWa.png",
     "toilet": "toire.png",
-    "broom": "houki.png",
-    "dust": "hokori.png",
     "blanket": "moufu.webp",
-    "mask": "mask.png",
     "bottle": "honyuubinn.png",
-    "zun": "zu-nn.png",
     "heater": "hearter.png",
     "bed": "bed.png",
 }

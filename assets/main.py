@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
+import math
 import pathlib
 import random
 import sys
@@ -13,6 +14,7 @@ from entities import Button
 from assets_manager import AssetManager
 from state import TamagotchiState
 from ui_renderer import UIRenderer
+
 
 
 class TamagotchiGame:
@@ -31,13 +33,13 @@ class TamagotchiGame:
         self.state = TamagotchiState(save_path)
         self.renderer = UIRenderer(self.screen, self.assets)
 
-        self.device_rect = pygame.Rect(170, 8, 660, 792)
-        self.lcd_rect = pygame.Rect(245, 120, 510, 428)
+        self.device_rect = pygame.Rect(190, 20, 820, 920)
+        self.lcd_rect = pygame.Rect(285, 145, 630, 560)
         self.sidebar_rect = pygame.Rect(0, 0, 0, 0)
-        self.main_rect = pygame.Rect(270, 198, 460, 266)
-        self.pet_area = pygame.Rect(286, 236, 420, 136)
-        self.scene_rect = pygame.Rect(318, 382, 364, 42)
-        self.msg_rect = pygame.Rect(276, 560, 448, 64)
+        self.main_rect = pygame.Rect(315, 225, 570, 310)
+        self.pet_area = pygame.Rect(340, 280, 500, 170)
+        self.scene_rect = pygame.Rect(370, 475, 460, 50)
+        self.msg_rect = pygame.Rect(325, 545, 550, 58)
 
         self.current_page = "home"
         self.anim_timer = 0.0
@@ -45,15 +47,34 @@ class TamagotchiGame:
         self.focus_index = 0
         self.tab_buttons: list[Button] = []
         self.action_buttons: list[Button] = []
+        self.execute_button: Button | None = None
         self.hardware_buttons: list[Button] = []
         self.food_rects: dict[str, pygame.Rect] = {}
         self.selected_food = None
         self.pet_position = pygame.Vector2(self.pet_area.centerx, self.pet_area.centery - 4)
         self.pet_velocity = pygame.Vector2(random.choice((-84.0, 84.0)), random.choice((-56.0, 56.0)))
+        self.pet_walk_direction = random.choice((-1, 1))
+        self.pet_pause_timer = 0.0
+        self.pet_facing = 1
+        self.pet_look_timer = 0.0
+        self.pet_look_direction = self.pet_facing
+        self.feed_fx: dict | None = None
+        self.battle_fx_timer = 0.0
 
         self.state.load_game()
         self.create_hardware_buttons()
         self.refresh_buttons()
+
+    def get_active_pet_area(self):
+        if self.current_page == "meal":
+            return pygame.Rect(710, 312, 145, 105)
+        if self.current_page == "sleep":
+            return pygame.Rect(694, 310, 150, 108)
+        if self.current_page == "doctor":
+            return pygame.Rect(694, 310, 150, 108)
+        if self.current_page == "battle":
+            return pygame.Rect(408, 328, 150, 108)
+        return self.pet_area
 
     def get_initial_window_size(self):
         try:
@@ -165,9 +186,38 @@ class TamagotchiGame:
             self.selected_food = None
             self.state.add_message("食べ物を選んでから食べよう。", SUBTEXT)
             return
+        self.start_feed_fx(self.selected_food)
         self.state.feed(self.selected_food)
         if self.selected_food not in self.get_food_keys():
             self.selected_food = None
+
+    def start_feed_fx(self, food_key: str):
+        food = FOOD_LIBRARY.get(food_key)
+        if not food:
+            return
+        if food.get("counted") and self.state.inventory.get(food_key, 0) <= 0:
+            return
+        source_rect = self.food_rects.get(food_key)
+        source = pygame.Vector2(source_rect.center if source_rect else (430, 446))
+        target = pygame.Vector2(self.get_pet_mouth_pos())
+        self.feed_fx = {
+            "food": food_key,
+            "source": source,
+            "target": target,
+            "timer": 0.0,
+            "duration": 0.75,
+        }
+
+    def get_pet_mouth_pos(self):
+        active_area = self.get_active_pet_area()
+        stage_info = STAGES.get(self.state.stage_id, STAGES[EGG_STAGE])
+        image = self.assets.get_image(stage_info["image"])
+        sprite_w, sprite_h = self.renderer.estimate_pet_sprite_size(image, self.state, active_area)
+        if self.state.stage_id in {EGG_STAGE, BOILED_EGG_STAGE}:
+            return active_area.center
+        mouth_x = self.pet_position.x + sprite_w * (0.32 if self.pet_facing >= 0 else 0.68)
+        mouth_y = self.pet_position.y + sprite_h * 0.52
+        return int(mouth_x), int(mouth_y)
 
     def perform_action(self, action):
         before_stage = self.state.stage_id
@@ -189,6 +239,7 @@ class TamagotchiGame:
             self.state.visit_doctor()
         elif action == "battle":
             self.state.battle_body_slam()
+            self.battle_fx_timer = 0.82
         elif action == "halo":
             self.state.use_halo()
         elif action == "eat_selected":
@@ -202,22 +253,25 @@ class TamagotchiGame:
 
     def create_tabs(self):
         self.tab_buttons = []
-        start_x = 286
-        tab_w = 42
-        gap = 6
+        start_x = 315
+        tab_w = 56
+        gap = 8
         for i, (page, (label, _title)) in enumerate(PAGE_INFO.items()):
-            rect = pygame.Rect(start_x + i * (tab_w + gap), 492, tab_w, 42)
+            rect = pygame.Rect(start_x + i * (tab_w + gap), 642, tab_w, 54)
             color = TAB_ACTIVE if self.current_page == page else TAB_INACTIVE
             self.tab_buttons.append(Button(rect, label, page, color))
+
+    def create_execute_button(self):
+        self.execute_button = Button(pygame.Rect(792, 642, 86, 54), "実行", "activate", (255, 223, 152))
 
     def create_action_buttons(self):
         specs = self.get_action_specs()
         self.action_buttons = []
-        start_x = 300
-        start_y = 638
-        btn_w = 110
-        btn_h = 38
-        gap = 12
+        start_x = 350
+        start_y = 785
+        btn_w = 130
+        btn_h = 44
+        gap = 14
         for i, spec in enumerate(specs):
             col = i % 4
             row = i // 4
@@ -225,15 +279,16 @@ class TamagotchiGame:
             self.action_buttons.append(Button(rect, spec["label"], spec["action"], spec["color"]))
 
     def create_hardware_buttons(self):
-        y = 715
+        y = 858
         self.hardware_buttons = [
-            Button(pygame.Rect(358, y, 58, 58), "←", "nav_left", HARDWARE_BUTTON),
-            Button(pygame.Rect(471, y - 7, 58, 58), "決定", "activate", HARDWARE_BUTTON),
-            Button(pygame.Rect(584, y, 58, 58), "→", "nav_right", HARDWARE_BUTTON),
+            Button(pygame.Rect(448, y, 66, 66), "←", "nav_left", HARDWARE_BUTTON),
+            Button(pygame.Rect(567, y - 8, 66, 66), "決定", "activate", HARDWARE_BUTTON),
+            Button(pygame.Rect(686, y, 66, 66), "→", "nav_right", HARDWARE_BUTTON),
         ]
 
     def refresh_buttons(self):
         self.create_tabs()
+        self.create_execute_button()
         self.create_action_buttons()
         self.clamp_focus()
 
@@ -342,22 +397,70 @@ class TamagotchiGame:
         """ゲーム状態の更新"""
         self.anim_timer += dt
         self.flash_timer = max(0.0, self.flash_timer - dt)
+        self.battle_fx_timer = max(0.0, self.battle_fx_timer - dt)
+        if self.feed_fx:
+            self.feed_fx["timer"] += dt
+            if self.feed_fx["timer"] >= self.feed_fx["duration"]:
+                self.feed_fx = None
         self.update_pet_motion(dt)
 
     def update_pet_motion(self, dt):
+        active_area = self.get_active_pet_area()
+
         if self.current_page == "battle":
-            self.pet_position.update(self.pet_area.centerx - 92, self.pet_area.centery - 6)
+            self.pet_position.update(active_area.centerx - 42, active_area.centery - 6)
+            self.pet_facing = 1
+            self.pet_look_timer = 0.0
             return
 
         stage_info = STAGES.get(self.state.stage_id, STAGES[EGG_STAGE])
         image = self.assets.get_image(stage_info["image"])
-        sprite_w, sprite_h = self.renderer.estimate_pet_sprite_size(image, self.state, self.pet_area)
+        sprite_w, sprite_h = self.renderer.estimate_pet_sprite_size(image, self.state, active_area)
         bounds = pygame.Rect(
-            self.pet_area.x,
-            self.pet_area.y,
-            max(24, self.pet_area.width - sprite_w),
-            max(24, self.pet_area.height - sprite_h),
+            active_area.x,
+            active_area.y,
+            max(24, active_area.width - sprite_w),
+            max(24, active_area.height - sprite_h),
         )
+
+        if self.state.stage_id in {EGG_STAGE, BOILED_EGG_STAGE}:
+            self.pet_position.update(bounds.centerx, bounds.centery)
+            self.pet_pause_timer = 0.0
+            self.pet_facing = 1
+            self.pet_look_timer = 0.0
+            return
+
+        if self.state.stage_id in {MARU_STAGE, KUCHI_STAGE}:
+            ground_y = bounds.bottom
+            if self.pet_pause_timer > 0:
+                self.pet_pause_timer = max(0.0, self.pet_pause_timer - dt)
+                if self.pet_look_timer > 0:
+                    self.pet_look_timer = max(0.0, self.pet_look_timer - dt)
+                elif random.random() < dt * 1.8:
+                    self.pet_look_timer = random.uniform(0.18, 0.5)
+                    self.pet_look_direction = random.choice((-1, 1))
+            else:
+                speed = 34.0 if self.state.stage_id == MARU_STAGE else 48.0
+                self.pet_position.x += self.pet_walk_direction * speed * dt
+                if random.random() < dt * 0.45:
+                    self.pet_pause_timer = random.uniform(0.3, 1.0)
+                    self.pet_look_timer = random.uniform(0.15, min(0.45, self.pet_pause_timer))
+                    self.pet_look_direction = random.choice((-1, 1))
+                if self.pet_position.x <= bounds.left:
+                    self.pet_position.x = bounds.left
+                    self.pet_walk_direction = 1
+                    self.pet_pause_timer = random.uniform(0.4, 0.9)
+                    self.pet_look_timer = random.uniform(0.2, 0.45)
+                    self.pet_look_direction = 1
+                elif self.pet_position.x >= bounds.right:
+                    self.pet_position.x = bounds.right
+                    self.pet_walk_direction = -1
+                    self.pet_pause_timer = random.uniform(0.4, 0.9)
+                    self.pet_look_timer = random.uniform(0.2, 0.45)
+                    self.pet_look_direction = -1
+            self.pet_position.y = ground_y - abs(math.sin(self.anim_timer * 5.2)) * 4
+            self.pet_facing = self.pet_look_direction if self.pet_pause_timer > 0 and self.pet_look_timer > 0 else self.pet_walk_direction
+            return
 
         if not bounds.collidepoint(int(self.pet_position.x), int(self.pet_position.y)):
             self.pet_position.update(bounds.centerx, bounds.centery)
@@ -385,25 +488,27 @@ class TamagotchiGame:
 
         if bounced:
             self.pet_velocity *= 1.0 + random.uniform(-0.06, 0.06)
+        self.pet_facing = 1 if self.pet_velocity.x >= 0 else -1
+        self.pet_look_timer = 0.0
 
     def handle_mouse_down(self, pos):
         for b in self.hardware_buttons:
             if b.rect.collidepoint(pos):
                 self.handle_hardware_action(b.action)
                 return
-
+        if self.execute_button and self.execute_button.rect.collidepoint(pos):
+            self.handle_hardware_action(self.execute_button.action)
+            return
+        for b in self.tab_buttons:
+            if b.rect.collidepoint(pos):
+                self.select_page(b.action)
+                return
         if self.current_page == "meal":
             for key, rect in self.food_rects.items():
                 if rect.collidepoint(pos):
                     self.selected_food = key
                     self.refresh_buttons()
                     return
-
-        for b in self.tab_buttons:
-            if b.rect.collidepoint(pos):
-                self.select_page(b.action)
-                return
-
         for b in self.action_buttons:
             if b.rect.collidepoint(pos):
                 self.perform_action(b.action)
@@ -411,27 +516,32 @@ class TamagotchiGame:
 
     def draw_page_content(self):
         title = PAGE_INFO.get(self.current_page, PAGE_INFO["home"])[1]
-        self.renderer.draw_main_panel(self.main_rect, title)
+        panel_background = {
+            "home": "inbackground",
+            "meal": "meal_background",
+            "toilet": "toilet_background",
+            "sleep": "sleep_background",
+            "doctor": "doctor_background",
+            "battle": "battle_background",
+        }.get(self.current_page)
+        content_rect = self.renderer.draw_main_panel(self.main_rect, title, panel_background)
 
         if self.current_page == "battle":
-            self.renderer.draw_battle_scene(self.state, self.scene_rect, self.anim_timer)
+            self.renderer.draw_battle_scene(self.state, content_rect, self.anim_timer, self.battle_fx_timer)
         elif self.current_page == "toilet":
             self.renderer.draw_care_prop("toilet", self.scene_rect.inflate(-42, -18))
-            broom = self.assets.get_scaled_image("broom", (58, 58))
-            if broom:
-                self.screen.blit(broom, (self.scene_rect.right - 72, self.scene_rect.bottom - 62))
         elif self.current_page == "sleep":
             self.renderer.draw_care_prop("bed", self.scene_rect.inflate(-36, -18))
             blanket = self.assets.get_scaled_image("blanket", (82, 48))
             if blanket:
                 self.screen.blit(blanket, (self.scene_rect.x + 16, self.scene_rect.bottom - 46))
         elif self.current_page == "doctor":
-            self.renderer.draw_care_prop("mask", self.scene_rect.inflate(-50, -22))
+            self.renderer.draw_center_note("診察中", self.scene_rect)
         elif self.current_page == "shop":
-            self.renderer.draw_shop(self.state, pygame.Rect(340, 340, 320, 88))
+            self.renderer.draw_shop(self.state, pygame.Rect(382, 420, 430, 94))
         elif self.current_page == "meal":
             self.food_rects = self.renderer.draw_food_menu(
-                self.get_food_keys(), 336, 338, self.state, self.selected_food
+                self.get_food_keys(), 338, 398, self.state, self.selected_food
             )
         else:
             if self.state.stage_id == EGG_STAGE:
@@ -441,7 +551,7 @@ class TamagotchiGame:
                     self.screen.blit(heater, (self.scene_rect.right - 66, self.scene_rect.y + 2))
             elif self.state.completed:
                 self.renderer.draw_center_note("育成完了", self.scene_rect)
-            else:
+            elif self.current_page != "home":
                 self.renderer.draw_center_note("お世話を選んで育てよう", self.scene_rect)
 
         if self.current_page != "meal":
@@ -485,7 +595,14 @@ class TamagotchiGame:
             self.renderer.draw_top_status_strip(self.state, self.lcd_rect, title)
             self.renderer.draw_bottom_menu_strip(self.lcd_rect)
             self.draw_page_content()
-            self.renderer.draw_pet(self.state, self.pet_area, self.anim_timer, self.pet_position)
+            active_pet_area = self.get_active_pet_area()
+            pet_position = self.pet_position
+            if self.current_page == "battle" and self.battle_fx_timer > 0:
+                shake = math.sin(self.anim_timer * 80) * 8 * min(1.0, self.battle_fx_timer / 0.45)
+                pet_position = pygame.Vector2(self.pet_position.x + shake, self.pet_position.y)
+            self.renderer.draw_pet(self.state, active_pet_area, self.anim_timer, pet_position, self.pet_facing)
+            if self.feed_fx:
+                self.renderer.draw_food_delivery(self.feed_fx, self.anim_timer)
             self.renderer.draw_message_box(self.state.messages, self.msg_rect)
 
             focus_item = self.current_focus_item()
@@ -494,6 +611,8 @@ class TamagotchiGame:
                 self.renderer.draw_button(b, m_pos, focused=(focus_rect == b.rect))
             for b in self.tab_buttons:
                 self.renderer.draw_button(b, m_pos, focused=(focus_rect == b.rect))
+            if self.execute_button:
+                self.renderer.draw_button(self.execute_button, m_pos)
             if focus_item and focus_item[0] == "food":
                 self.renderer.draw_focus_ring(focus_item[2])
             for b in self.hardware_buttons:
@@ -506,16 +625,20 @@ class TamagotchiGame:
 
 
 def main():
-    if "--smoke-test" in sys.argv:
+    smoke_test = "--smoke-test" in sys.argv or os.environ.get("TAMAGOTCHI_SMOKE_TEST") == "1"
+    if smoke_test:
         os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
     game = TamagotchiGame(SAVE_FILE)
     if "--new" in sys.argv:
         game.new_game()
-    if "--smoke-test" in sys.argv:
+    if smoke_test:
         game.run_smoke_test()
         pygame.quit()
-        return
+        raise SystemExit(0)
     game.run()
+
+    
+    
 
 
 if __name__ == "__main__":
